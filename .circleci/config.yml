@@ -1,55 +1,55 @@
-# CircleCI configuration for Multi-Agent Custom Automation Engine
+# CircleCI configuration for github-mcp-server
 # See: https://circleci.com/docs/reference/configuration-reference
 version: 2.1
 
 jobs:
   test-backend:
     docker:
-      - image: cimg/python:3.11
+      - image: cimg/go:1.27
     resource_class: medium
     steps:
       - checkout
       - restore_cache:
           keys:
-            - backend-deps-v1-{{ checksum "src/backend/uv.lock" }}
-            - backend-deps-v1-
+            - go-deps-v1-{{ checksum "go.sum" }}
+            - go-deps-v1-
       - run:
-          name: Install uv
-          command: pip install uv --quiet
-      - run:
-          name: Install dependencies
-          command: cd src/backend && uv sync --frozen --dev
+          name: Download Go modules
+          command: go mod download
       - save_cache:
-          key: backend-deps-v1-{{ checksum "src/backend/uv.lock" }}
+          key: go-deps-v1-{{ checksum "go.sum" }}
           paths:
-            - ~/.cache/uv
+            - /home/circleci/go/pkg/mod
       - run:
-          name: Run backend tests
-          command: cd src/backend && uv run --with pytest pytest tests/ -v --tb=short
+          name: Run Go tests
+          command: go test ./...
 
   test-frontend:
     docker:
-      - image: cimg/node:22.19
+      - image: cimg/node:26.6
     resource_class: medium
     steps:
       - checkout
       - restore_cache:
           keys:
-            - frontend-deps-v1-{{ checksum "src/App/package-lock.json" }}
+            - frontend-deps-v1-{{ checksum "ui/package-lock.json" }}
             - frontend-deps-v1-
       - run:
           name: Install dependencies
-          command: cd src/App && npm ci
+          command: cd ui && npm ci
       - save_cache:
-          key: frontend-deps-v1-{{ checksum "src/App/package-lock.json" }}
+          key: frontend-deps-v1-{{ checksum "ui/package-lock.json" }}
           paths:
             - ~/.npm
       - run:
-          name: TypeScript type check and build
-          command: cd src/App && npm run build
+          name: TypeScript type check
+          command: cd ui && npm run typecheck
+      - run:
+          name: Build UI
+          command: cd ui && npm run build
       - run:
           name: Run frontend tests
-          command: cd src/App && npm test -- --run --passWithNoTests
+          command: cd ui && npm test -- --run --passWithNoTests
 
 workflows:
   build-and-test:
